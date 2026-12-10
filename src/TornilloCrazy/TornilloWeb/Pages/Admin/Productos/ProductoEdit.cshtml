@@ -4,20 +4,56 @@
     ViewData["Title"] = "CRUD Productos";
 }
 
+<style>
+    .app-content-scroll:has(#producto-paneles) { display: flex; flex-direction: column; overflow: hidden; }
+    .app-content-scroll:has(#producto-paneles) > :not(#producto-paneles) { flex-shrink: 0; }
+    #producto-paneles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 1.5rem; flex: 1; min-height: 0; margin: 0; }
+    #producto-paneles > div { width: auto; min-width: 0; min-height: 0; padding: 0; margin: 0; }
+    .producto-panel { height: 100%; min-height: 0; }
+    .producto-panel-lista { display: flex; flex-direction: column; }
+    .producto-panel-lista > .card-header { flex-shrink: 0; }
+    .producto-panel-lista > .card-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .producto-busqueda { flex-shrink: 0; }
+    .producto-lista { flex: 1; min-height: 0; overflow-y: auto; }
+    .producto-lista thead { position: sticky; top: 0; z-index: 1; }
+    .producto-lista table { width: 100%; table-layout: fixed; }
+    .producto-lista .producto-codigo { width: 7rem; white-space: nowrap; }
+    .producto-lista .producto-precio { width: 8rem; white-space: nowrap; }
+    .producto-lista .producto-cantidad { width: 4.5rem; white-space: nowrap; }
+    .producto-lista .producto-nombre { min-width: 0; overflow-wrap: anywhere; }
+    .producto-panel-edicion { display: flex; flex-direction: column; transition: opacity .15s ease; }
+    .producto-panel-edicion[aria-busy="true"] { opacity: .55; pointer-events: none; }
+    .producto-panel-edicion > .card-header, .producto-edicion-pie { flex-shrink: 0; }
+    .producto-edicion-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+    @@media (max-width: 991.98px) {
+        .app-content-scroll:has(#producto-paneles) { overflow-y: auto; }
+        #producto-paneles { display: block; flex: 0 0 auto; }
+        #producto-paneles > div + div { margin-top: 1.5rem; }
+        .producto-panel { height: auto; }
+        .producto-panel-lista .producto-lista { flex: none; max-height: 55vh; min-height: 12rem; }
+        .producto-edicion-scroll { flex: none; overflow: visible; }
+    }
+    @@media (max-width: 575.98px) {
+        .producto-lista .producto-codigo { width: 5.5rem; }
+        .producto-lista .producto-precio { width: 6.75rem; }
+        .producto-lista .producto-cantidad { width: 3.75rem; }
+    }
+</style>
+
 <div class="d-flex flex-wrap align-items-baseline gap-2 mb-4">
     <h1 class="h3 fw-bold mb-0"><i class="bi bi-box-seam text-primary me-2"></i>Productos</h1>
     <span class="text-muted small">Gestión de productos, precios, stock y descripciones.</span>
 </div>
 
-<div class="row g-4">
-    <div class="col-12 col-lg-5">
-        <div class="card border-0 shadow rounded-4 overflow-hidden h-100">
+<div class="row g-4" id="producto-paneles">
+    <div class="col-12 col-lg-6">
+        <div class="card border-0 shadow rounded-4 overflow-hidden producto-panel producto-panel-lista">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3 px-4">
                 <span class="fw-semibold"><i class="bi bi-list-ul me-2"></i>Productos</span>
                 <span class="badge bg-secondary rounded-pill">@Model.Productos.Count</span>
             </div>
             <div class="card-body p-0">
-                <form method="get" class="d-flex gap-2 p-3 border-bottom bg-light">
+                <form method="get" class="producto-busqueda d-flex gap-2 p-3 border-bottom bg-light">
                     <input asp-for="Buscar" class="form-control form-control-sm" placeholder="Buscar por nombre o código..." />
                     <button type="submit" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
                         <i class="bi bi-search"></i>
@@ -32,30 +68,29 @@
                 }
                 else
                 {
-                    <div class="table-responsive">
+                    <div class="producto-lista">
                         <table class="table table-hover mb-0 align-middle">
                             <thead class="table-light">
                                 <tr class="text-uppercase small text-muted">
-                                    <th class="ps-4">Código</th>
-                                    <th>Nombre</th>
-                                    <th class="ps-4 text-end">Precio</th>
-                                    <th class="ps-4 text-end">Cant</th>
+                                    <th class="producto-codigo ps-3">Código</th>
+                                    <th class="producto-nombre">Nombre</th>
+                                    <th class="producto-precio text-end">Precio</th>
+                                    <th class="producto-cantidad pe-3 text-end">Cant</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach (var item in Model.Productos)
                                 {
                                     var activo = Model.ProductoId == item.ProductoId;
-                                    <tr class="@(activo ? "table-primary" : string.Empty)">
-                                        <td class="ps-4">@(item.Codigo ?? "-")</td>
-                                        <td class="fw-semibold">
-                                            <a asp-page="./ProductoEdit" asp-route-productoId="@item.ProductoId" asp-route-buscar="@Model.Buscar" class="d-inline-flex align-items-center gap-1 text-decoration-none">
+                                    <tr data-producto-id="@item.ProductoId" class="@(activo ? "table-primary" : string.Empty)">
+                                        <td class="producto-codigo ps-3">@(item.Codigo ?? "-")</td>
+                                        <td class="producto-nombre fw-semibold">
+                                            <a asp-page="./ProductoEdit" asp-route-productoId="@item.ProductoId" asp-route-buscar="@Model.Buscar" class="producto-seleccionar text-decoration-none">
                                                 @item.Nombre
                                             </a>
-
                                         </td>
-                                        <td class="ps-4 text-end">@item.PrecioUnitarioFormatted</td>
-                                        <td class="ps-4 text-end">@item.Cantidad</td>
+                                        <td class="producto-precio text-end">@item.PrecioUnitarioFormatted</td>
+                                        <td class="producto-cantidad pe-3 text-end">@item.Cantidad</td>
                                     </tr>
                                 }
                             </tbody>
@@ -65,11 +100,15 @@
             </div>
         </div>
     </div>
-
-    <div class="col-12 col-lg-7">
+    <div class="col-12 col-lg-6">
+        <div id="producto-editor" class="card border-0 shadow rounded-4 overflow-hidden producto-panel producto-panel-edicion">
+        <div class="card-header bg-primary text-white fw-semibold py-3 px-4">
+            <i class="bi @(Model.EsEdicion ? "bi-pencil-square" : "bi-plus-circle") me-2"></i>@(Model.EsEdicion ? "Editar producto" : "Nuevo producto")
+        </div>
+        <div class="producto-edicion-scroll">
         @if (!string.IsNullOrWhiteSpace(Model.MensajeOk))
         {
-            <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm rounded-3 d-flex align-items-center gap-2">
+            <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm rounded-3 d-flex align-items-center gap-2 mx-4 mt-3 mb-0">
                 <i class="bi bi-check-circle-fill"></i>
                 <div>@Model.MensajeOk</div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar"></button>
@@ -78,19 +117,15 @@
 
         @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
         {
-            <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm rounded-3 d-flex align-items-center gap-2">
+            <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm rounded-3 d-flex align-items-center gap-2 mx-4 mt-3 mb-0">
                 <i class="bi bi-exclamation-triangle-fill"></i>
                 <div>@Model.MensajeError</div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             </div>
         }
 
-        <div class="card border-0 shadow rounded-4 overflow-hidden mb-4">
-            <div class="card-header bg-primary text-white fw-semibold py-3 px-4">
-                <i class="bi @(Model.EsEdicion ? "bi-pencil-square" : "bi-plus-circle") me-2"></i>@(Model.EsEdicion ? "Editar producto" : "Nuevo producto")
-            </div>
-            <div class="card-body p-4">
-                <form method="post" asp-page-handler="@(Model.EsEdicion ? "Actualizar" : "Crear")" class="row g-3">
+        <div class="p-4">
+            <form id="producto-form" method="post" asp-page-handler="@(Model.EsEdicion ? "Actualizar" : "Crear")" class="row g-3">
                     @if (Model.EsEdicion)
                     {
                         <input type="hidden" name="productoId" value="@Model.ProductoSeleccionado!.ProductoId" />
@@ -146,33 +181,15 @@
                         <span asp-validation-for="ProductoInput.DescripcionDetallada" class="text-danger"></span>
                     </div>
 
-                    <div class="col-12 d-flex gap-2 pt-2">
-                        <button type="submit" class="btn btn-success rounded-pill px-4 d-inline-flex align-items-center gap-2">
-                            <i class="bi @(Model.EsEdicion ? "bi-floppy" : "bi-plus-circle")"></i>
-                            @(Model.EsEdicion ? "Guardar cambios" : "Crear producto")
-                        </button>
-                        <a asp-page="./ProductoEdit" class="btn btn-outline-secondary rounded-pill px-4 d-inline-flex align-items-center gap-2">
-                            <i class="bi bi-eraser"></i>
-                            Limpiar
-                        </a>
-                        @if (Model.EsEdicion)
-                        {
-                            <button type="submit" formaction="?handler=EliminarProducto" formmethod="post" formnovalidate class="btn btn-outline-danger rounded-pill px-4 d-inline-flex align-items-center gap-2 ms-auto" onclick="return confirm('¿Desactivar producto?');">
-                                <i class="bi bi-box-arrow-down"></i>
-                                Desactivar
-                            </button>
-                        }
+                        </form>
                     </div>
-                </form>
-            </div>
-        </div>
 
         @if (Model.EsEdicion)
         {
             var tabImagenes = string.Equals(Model.Tab, "imagenes", StringComparison.OrdinalIgnoreCase);
-            <div class="card border-0 shadow rounded-4 overflow-hidden">
-                <div class="card-header bg-light pt-3 px-4 pb-0">
-                    <ul class="nav nav-tabs card-header-tabs" id="productoTabs" role="tablist">
+            <div>
+                <div class="bg-light border-top pt-3 px-4 pb-0">
+                    <ul class="nav nav-tabs" id="productoTabs" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link @(tabImagenes ? "" : "active") fw-semibold" id="enriquecidos-tab" data-bs-toggle="tab" data-bs-target="#enriquecidos" type="button" role="tab" aria-controls="enriquecidos" aria-selected="@(!tabImagenes)">
                                 <i class="bi bi-info-circle me-1 text-primary"></i>Datos enriquecidos
@@ -190,7 +207,7 @@
                     <div class="tab-content" id="productoTabsContent">
                         <div class="tab-pane fade @(tabImagenes ? "" : "show active")" id="enriquecidos" role="tabpanel" aria-labelledby="enriquecidos-tab">
                             <div class="row g-3 small">
-                                <div class="col-12 col-md-6">
+@*                                 <div class="col-12 col-md-6">
                                     <span class="text-muted d-block">Texto vectorial</span>
                                     @if (string.IsNullOrWhiteSpace(Model.ProductoSeleccionado!.TextoVectorial))
                                     {
@@ -200,7 +217,7 @@
                                     {
                                         <span class="fw-semibold">@Model.ProductoSeleccionado.TextoVectorial</span>
                                     }
-                                </div>
+                                </div> *@
                                 <div class="col-6 col-md-3">
                                     <span class="text-muted d-block">Vector embedding</span>
                                     @if (Model.ProductoSeleccionado.VectorEmbedding is null)
@@ -301,5 +318,28 @@
                 </div>
             </div>
         }
+        </div>
+        <div class="producto-edicion-pie card-footer bg-white border-top d-flex gap-2 px-4 py-3">
+            <button type="submit" form="producto-form" class="btn btn-success rounded-pill px-4 d-inline-flex align-items-center gap-2">
+                <i class="bi @(Model.EsEdicion ? "bi-floppy" : "bi-plus-circle")"></i>
+                @(Model.EsEdicion ? "Guardar cambios" : "Crear producto")
+            </button>
+            <a asp-page="./ProductoEdit" class="btn btn-outline-secondary rounded-pill px-4 d-inline-flex align-items-center gap-2">
+                <i class="bi bi-eraser"></i>
+                Limpiar
+            </a>
+            @if (Model.EsEdicion)
+            {
+                <button type="submit" form="producto-form" formaction="?handler=EliminarProducto" formmethod="post" formnovalidate class="btn btn-outline-danger rounded-pill px-4 d-inline-flex align-items-center gap-2 ms-auto" onclick="return confirm('¿Desactivar producto?');">
+                    <i class="bi bi-box-arrow-down"></i>
+                    Desactivar
+                </button>
+            }
+        </div>
+        </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/producto-edit.js" asp-append-version="true"></script>
+}

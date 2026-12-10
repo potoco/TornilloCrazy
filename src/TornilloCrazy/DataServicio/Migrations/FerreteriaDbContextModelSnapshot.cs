@@ -415,9 +415,6 @@ namespace DataServicio.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ProductoId"));
 
-                    b.Property<string>("AtributosJson")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<int>("CantMinima")
                         .HasColumnType("int");
 
@@ -434,9 +431,6 @@ namespace DataServicio.Migrations
                     b.Property<int>("Estado")
                         .HasColumnType("int");
 
-                    b.Property<string>("JsonRaw")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -450,22 +444,10 @@ namespace DataServicio.Migrations
                         .HasMaxLength(240)
                         .HasColumnType("nvarchar(240)");
 
-                    b.Property<string>("RubrosJson")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<string>("Sinonimos")
                         .IsRequired()
                         .HasMaxLength(240)
                         .HasColumnType("nvarchar(240)");
-
-                    b.Property<string>("SinonimosJson")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("TextoVectorial")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("UsosJson")
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<SqlVector<float>?>("VectorEmbedding")
                         .HasColumnType("vector(1536)");

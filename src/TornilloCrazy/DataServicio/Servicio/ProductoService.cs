@@ -3,6 +3,8 @@ using DataServicio.Tabla;
 using Microsoft.Data.SqlTypes;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
+using System.Linq.Expressions;
+using System.Text;
 using System.Text.Json;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
@@ -30,18 +32,43 @@ public class ProductoService
     public async Task<List<ProductoTbl>> BuscarProductosPorNombreAsync(string textoBuscar, int top = 50)
     {
         if (string.IsNullOrWhiteSpace(textoBuscar))
-            return await ListarUltimosProductosAsync(8);
+            return await ListarUltimosProductosAsync(top);
 
-        var texto = textoBuscar.Trim();
-
-        return await _context.Productos
-            .AsNoTracking()
-            .Where(p => p.Estado >= 0 &&
-                (EF.Functions.Like(p.Nombre, $"%{texto}%") ||
-                 (p.Codigo != null && EF.Functions.Like(p.Codigo, $"%{texto}%"))))
+        return await ConsultarProductosPorNombre(textoBuscar)
             .OrderBy(p => p.Nombre)
             .Take(top)
             .ToListAsync();
+    }
+
+    public async Task<(List<T> Productos, int Total)> BuscarProductosPorNombreAsync<T>(
+        string? textoBuscar, int pagina, int cantidadPorPagina, Expression<Func<ProductoTbl, T>> selector)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pagina, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(cantidadPorPagina, 1);
+
+        var query = ConsultarProductosPorNombre(textoBuscar);
+        var total = await query.CountAsync();
+        var productos = await query.OrderBy(p => p.Nombre).ThenBy(p => p.ProductoId)
+            .Skip(checked((pagina - 1) * cantidadPorPagina))
+            .Take(cantidadPorPagina)
+            .Select(selector)
+            .ToListAsync();
+
+        return (productos, total);
+    }
+
+    private IQueryable<ProductoTbl> ConsultarProductosPorNombre(string? textoBuscar)
+    {
+        var query = _context.Productos.AsNoTracking().Where(p => p.Estado >= 0);
+        if (string.IsNullOrWhiteSpace(textoBuscar))
+            return query;
+
+        var texto = textoBuscar.Trim();
+        return query.Where(p => EF.Functions.Like(p.Nombre, $"%{texto}%") ||
+            EF.Functions.Like(p.DescripcionDetallada, $"%{texto}%") ||
+            EF.Functions.Like(p.Sinonimos, $"%{texto}%") ||
+            EF.Functions.Like(p.Rubros, $"%{texto}%") ||
+            (p.Codigo != null && EF.Functions.Like(p.Codigo, $"%{texto}%")));
     }
 
     public async Task<List<ProductoImagenTbl>> ObtenerImagenesProductoAsync(int productoId)
@@ -115,8 +142,6 @@ public class ProductoService
             {
                 ProductoId = p.ProductoId,
                 NombreCanonico = p.Nombre,
-                AtributosJson = p.AtributosJson,
-                
                 Distancia = EF.Functions.VectorDistance("cosine", p.VectorEmbedding.Value, vectorConsulta)
             })
             .OrderBy(c => c.Distancia)
@@ -127,39 +152,33 @@ public class ProductoService
     }
 
 
-    public async Task<List<ProductoResultadoDto>?> ObtenerProductoPorVectorAsync(float[] vectorNuevoProducto, int top = 60)
+    public async Task<List<ProductoResultadoDto>?> ObtenerProductoPorVectorAsync(float[] vectorNuevoProducto, int top = 20)
     {
         var vectorConsulta = new SqlVector<float>(vectorNuevoProducto);
-
-        var resultado = await (
-            from prd in _context.Productos
-            join pm in _context.ProveedorMaestros on prd.ProductoId equals pm.ProductoId
-            join lp in _context.ListaPrecioProveedores on pm.ProveedorId equals lp.ProveedorId
-            join datap in _context.LisPreProData on lp.ListaPrecioProveedorId equals datap.ListaPrecioProveedorId
-            join p in _context.Proveedores on pm.ProveedorId equals p.ProveedorId
-            join per in _context.Personas on p.PersonaId equals per.PersonaId
-            where EF.Functions.VectorDistance("cosine", prd.VectorEmbedding.Value, vectorConsulta) <= 0.3
-               && pm.Descripcion1 == datap.Descripcion1
-            select new ProductoResultadoDto
+        var encontrados = await _context.Productos
+            .AsNoTracking()
+            .Where(p => p.VectorEmbedding != null)
+            .Select(p => new
             {
-                NombreProducto = prd.Nombre,
-                ProductoId = pm.ProductoId.Value,
-                ProveedorMaestroId = pm.ProveedorMaestroId,
-                NombreCanonico = pm.NombreCanonico,
-                Proveedor = per.Nombre,
-                CodigoLista = lp.ListaPrecioProveedorId,
-                FecIngreso = lp.FecIngreso.Value,
-                LisPreProDataId = datap.LisPreProDataId,
-                LineaCruda = datap.LineaCruda,
-                TextoVectorial = prd.TextoVectorial,
-                DescripcionDetallada = prd.DescripcionDetallada,
-                Distancia = EF.Functions.VectorDistance("cosine", prd.VectorEmbedding.Value, vectorConsulta)
+                Producto = p,
+                Distancia = EF.Functions.VectorDistance("cosine", p.VectorEmbedding.Value, vectorConsulta)
+            })
+            .Where(x => x.Distancia <= 0.30) // Filtrar por distancia máxima
+            .OrderBy(x => x.Distancia)
+            .Take(top)
+            .ToListAsync();
 
-            }
-        )
-        .OrderBy(c => c.Distancia)
-        .Take(top)
-        .ToListAsync();
+        var resultado = encontrados.Select(x => new ProductoResultadoDto
+        {
+            NombreProducto = x.Producto.Nombre,
+            NombreCanonico = x.Producto.Nombre,
+            DescripcionDetallada = x.Producto.DescripcionDetallada,
+            ProductoId = x.Producto.ProductoId,
+            Distancia = x.Distancia
+        }).OrderBy(c => c.Distancia).ToList();
+
+
+
 
         return resultado;
 
@@ -177,8 +196,7 @@ public class ProductoService
             join datap in _context.LisPreProData on lp.ListaPrecioProveedorId equals datap.ListaPrecioProveedorId
             join p in _context.Proveedores on pm.ProveedorId equals p.ProveedorId
             join per in _context.Personas on p.PersonaId equals per.PersonaId
-            where (EF.Functions.Like(prd.Nombre, $"%{textoBuscar}%")
-                || EF.Functions.Like(prd.TextoVectorial, $"%{textoBuscar}%"))
+            where (EF.Functions.Like(prd.Nombre, $"%{textoBuscar}%"))
                && pm.Descripcion1 == datap.Descripcion1
             select new ProductoResultadoDto
             {
@@ -190,7 +208,6 @@ public class ProductoService
                 CodigoLista = lp.ListaPrecioProveedorId,
                 FecIngreso = lp.FecIngreso.Value,
                 LisPreProDataId = datap.LisPreProDataId,
-                TextoVectorial = prd.TextoVectorial,
                 LineaCruda = datap.LineaCruda,
                 Distancia = 100
             }
@@ -207,14 +224,12 @@ public class ProductoService
         var producto = new ProductoTbl
         {
             Nombre = nombre,
-            AtributosJson = atributosJson,
             VectorEmbedding = new SqlVector<float>(vectorEmbedding)
         };
         _context.Productos.Add(producto);
         await _context.SaveChangesAsync();
         return producto;
     }
-
     public async Task CrearProductoAsync(List<ListaRevisionProductoMaestro> listaNuevo)
     {
  
@@ -243,14 +258,8 @@ public class ProductoService
                     string jsonRaw = prov.JsonRaw ?? "{}"; // Valor por defecto si es null
                     productoFinal = new ProductoTbl
                     {
-                        Nombre = prov.NombreCanonico,
-                        AtributosJson = prov.AtributosJson,
-                        RubrosJson = prov.RubrosJson,
-                        UsosJson = prov.UsosJson,
-                        TextoVectorial = prov.TextoVectorial,
-                        SinonimosJson = prov.SinonimosJson,
-                        JsonRaw = jsonRaw,
-                        DescripcionDetallada = prov.DescripcionDetallada,
+                        Nombre = QuitarDiacriticos(prov.NombreCanonico),
+                        DescripcionDetallada = QuitarDiacriticos(prov.DescripcionDetallada),
                         VectorEmbedding = prov.VectorEmbedding,
                         PrecioUnitario = ExtraerPrecioUnitario(jsonRaw), // Valor por defecto
                         Rubros = ExtraerArrayAString(jsonRaw, "rubro"),
@@ -292,8 +301,6 @@ public class ProductoService
 
 
     }
-
-
     private decimal ExtraerPrecioUnitario(string? atributosJson)
     {
         if (string.IsNullOrWhiteSpace(atributosJson))
@@ -329,7 +336,6 @@ public class ProductoService
             return 0;
         }
     }
-
     private string ExtraerArrayAString(string? atributosJson, string propiedad)
     {
         if (string.IsNullOrWhiteSpace(atributosJson))
@@ -347,13 +353,36 @@ public class ProductoService
 
             return string.Join(", ",
                 arrayElement.EnumerateArray()
-                        .Where(x => x.ValueKind == JsonValueKind.String)
-                        .Select(x => x.GetString())
-                        .Where(x => !string.IsNullOrWhiteSpace(x)));
+                    .Where(x => x.ValueKind == JsonValueKind.String)
+                    .Select(x => QuitarDiacriticos(x.GetString()))
+                    .Where(x => !string.IsNullOrWhiteSpace(x)));
         }
         catch (JsonException)
         {
             return string.Empty;
         }
+    }
+    private static string QuitarDiacriticos(string? texto)
+    {
+        if (string.IsNullOrWhiteSpace(texto))
+            return string.Empty;
+
+        var textoNormalizado = texto.Normalize(NormalizationForm.FormD);
+        var resultado = new StringBuilder(textoNormalizado.Length);
+
+        foreach (var caracter in textoNormalizado)
+        {
+            var esTildeDeEnie = caracter == '\u0303' &&
+                resultado.Length > 0 &&
+                (resultado[^1] == 'n' || resultado[^1] == 'N');
+
+            if (esTildeDeEnie ||
+                CharUnicodeInfo.GetUnicodeCategory(caracter) != UnicodeCategory.NonSpacingMark)
+            {
+                resultado.Append(caracter);
+            }
+        }
+
+        return resultado.ToString().Normalize(NormalizationForm.FormC);
     }
 }

@@ -37,6 +37,7 @@ public class ProcesarListaPrecioServicio
                 return csv;
             }
 
+
             var headerRow = rows[0];
             var maxColumnIndex = rows.Max(row => row.LastCellUsed(XLCellsUsedOptions.AllContents)?.Address.ColumnNumber ?? 0);
 

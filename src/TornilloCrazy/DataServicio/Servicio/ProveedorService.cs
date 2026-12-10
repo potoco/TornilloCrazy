@@ -163,18 +163,16 @@ public class ProveedorService
 
     public async Task GuardarItemMaestroAsync(string descripcion, int proveedorId)
     {
-        var existe = await _dbContext.ProveedorMaestros.AnyAsync(item => item.Descripcion1.ToLower() == descripcion.ToLower() && item.ProveedorId == proveedorId);
-        if (!existe)
+        //var salida = CompararLineasCrudas.EsLaMismaLineaLogica(descripcion, descripcion);
+        //var existe = await _dbContext.ProveedorMaestros.AnyAsync(item => item.Descripcion1.ToLower() == descripcion.ToLower() && item.ProveedorId == proveedorId);
+        var maestro = new ProveedorMaestroTbl
         {
-            var maestro = new ProveedorMaestroTbl
-            {
-                NombreCanonico = "",
-                Descripcion1 = descripcion.ToUpper().Trim(),
-                ProveedorId = proveedorId
-            };
-            _dbContext.ProveedorMaestros.Add(maestro);
-            await _dbContext.SaveChangesAsync();
-        }
+            NombreCanonico = "",
+            Descripcion1 = descripcion.ToUpper().Trim(),
+            ProveedorId = proveedorId
+        };
+        _dbContext.ProveedorMaestros.Add(maestro);
+        await _dbContext.SaveChangesAsync();
     }
 
     public async Task ActualizaryMarcarComoProcesados(List<ProveedorMaestroTbl> proveedorMaestroTbls)
@@ -270,6 +268,26 @@ public class ProveedorService
             Console.WriteLine($"Error al obtener items sin revisión para maestro: {ex.Message}");
         }
         return candidatos;
+    }
+    public async Task<List<(int Id, string LineaCrudaBase)>> ObtenerListaCrudaByProveedor(
+        int proveedorId)
+    {
+        var datos = await _dbContext.ProveedorMaestros
+            .AsNoTracking()
+            .Where(p => p.ProveedorId == proveedorId)
+            .Select(p => new
+            {
+                p.ProveedorMaestroId,
+                p.Descripcion1
+            })
+            .ToListAsync();
+
+        return datos
+            .Select(p => (
+                Id: p.ProveedorMaestroId,
+                LineaCrudaBase: p.Descripcion1
+            ))
+            .ToList();
     }
 
     public async Task ActualizarListaProveedorMaestroRevisada(List<int> listaIdParaActualizar)

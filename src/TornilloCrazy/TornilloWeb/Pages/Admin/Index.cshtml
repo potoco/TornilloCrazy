@@ -30,8 +30,8 @@
                     {
                         <tr>
                             <td class="">
-                                <div class="fw-semibold fs-4">@item.NombreCanonico</div>
-                                <div buscarImg class="text-muted mt-1" style="font-size:0.8rem;">@item.DescripcionDetallada</div>
+                                <div buscarImg data-detalle="@item.NombreCanonico" class="fw-semibold fs-4">@item.NombreCanonico</div>
+                                <div buscarImg data-detalle="@item.NombreCanonico" class="text-muted mt-1" style="font-size:0.8rem;">@item.DescripcionDetallada</div>
                                 <div class="mt-2" style="font-size:0.8rem;">
                                     <span class="fw-semibold">Proveedor:</span> @item.Proveedor
                                     <span class="ms-3 fw-semibold">Fecha lista de precio:</span> @item.FecIngreso.ToString("dd/MM/yyyy")
@@ -58,10 +58,13 @@
 
             elementos.forEach((unElemento) => {
                 unElemento.addEventListener('click', function() {
-                    console.log(this.innerText);
+
+                    const descripcion = this.getAttribute('data-detalle');
+
+
+                    console.log(descripcion);
                     console.log('Se hizo clic en uno de los elementos de la lista');
 
-                    const descripcion = this.innerText;
 
 
                     // 2. Codifica el texto para que sea seguro en una URL

@@ -3,7 +3,7 @@
 @modeloC = "gpt-4.1-nano-2025-04-14"
 @modeloD = "gpt-5-nano-2025-08-07"
 @modelo = {{modeloA}}
-@apikey = {{$processEnv IA_OpenIA_Token}}
+@apikey = {{$processEnv IA__OpenIA__Token}}
 
 # For more info on HTTP files go to https://aka.ms/vs/httpfile
 # listar modelos

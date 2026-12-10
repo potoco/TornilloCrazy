@@ -64,17 +64,17 @@ public class IndexModel : PageModel
             _log.Information("Resultados por búsqueda vectorial: {Cantidad}", productosEncontrados.Count);
         }
 
-        // busqueda TRADICIONAL
-        var soloImportante = SoloPalabrasImportante(datos.Buscar);
-        _log.Debug("Palabras clave relevantes detectadas: {Cantidad}", soloImportante.Length);
-        foreach (var palabra in soloImportante) {
-            var resultadoProveedores = await _productoService.ObtenerProductoPorTextoAsync(palabra);
-            if(resultadoProveedores != null)
-            {
-                acumulado.AddRange(resultadoProveedores);
-                _log.Debug("Resultados por palabra '{Palabra}': {Cantidad}", palabra, resultadoProveedores.Count);
-            }
-        }
+        //// busqueda TRADICIONAL
+        //var soloImportante = SoloPalabrasImportante(datos.Buscar);
+        //_log.Debug("Palabras clave relevantes detectadas: {Cantidad}", soloImportante.Length);
+        //foreach (var palabra in soloImportante) {
+        //    var resultadoProveedores = await _productoService.ObtenerProductoPorTextoAsync(palabra);
+        //    if(resultadoProveedores != null)
+        //    {
+        //        acumulado.AddRange(resultadoProveedores);
+        //        _log.Debug("Resultados por palabra '{Palabra}': {Cantidad}", palabra, resultadoProveedores.Count);
+        //    }
+        //}
 
         // Mostrar resultados ELIMINANDO LOS DUPLICADOS 
         acumulado = acumulado

@@ -1,5 +1,8 @@
 (() => {
     'use strict';
+
+
+
     const $ = id => document.getElementById(id);
     const money = value => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(value);
     const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,6 +16,12 @@
     });
     const tabs = [$('venta-tab-productos'), $('venta-tab-carrito')];
     let tabActivo = form.dataset.esPost === 'true' && form.dataset.ventaIngresada !== 'true' ? 1 : 0;
+    
+    
+    
+   
+    
+    
     function mostrarTab(indice, enfocar = false) {
         tabActivo = indice;
         tabs.forEach((tab, i) => {
@@ -145,7 +154,7 @@
             $('productos-lista').parentElement.parentElement.scrollTop = 0;
             $('anterior').disabled = pagina <= 1; $('siguiente').disabled = pagina * 10 >= total;
             if (productos.length) detalle(productos.find(p => p.id === seleccionado?.id) || productos[0]);
-            else { seleccionado = null; $('detalle').textContent = 'Probá con otro nombre o código.'; }
+            else { seleccionado = null; $('detalle').textContent = 'Probá con otra búsqueda.'; }
             error('');
         } catch (ex) {
             if (ex.name !== 'AbortError') error('No se pudieron cargar los productos. Volvé a buscar para reintentar.');

@@ -78,13 +78,22 @@ public class LaburandoService : BackgroundService
             using var reader = new StringReader(crudo.ToString());
             string? linea;
             bool seAgregaronLineas = false;
+            var listaCruda = new List<(int Id, string LineaCrudaBase)>();
             while ((linea = reader.ReadLine()) != null)
             {
+                if (listaCruda.Count == 0)
+                    listaCruda = await proveedorServicio.ObtenerListaCrudaByProveedor(proveedorId);
+
                 var resultado = TextFilterHelper.ProcesarLineaValida(linea, precioMinimo: 30m, precioMaximo: 999_999_999m);
                 if (resultado != null)
                 {
                     await proveedorServicio.AgregarItemPrecioAsync(idPrecioLista, resultado.Descripcion, resultado.LineaCruda);
-                    await proveedorServicio.GuardarItemMaestroAsync(resultado.LineaCruda, proveedorId);
+
+                    var existe = listaCruda.Any(item => CompararLineasCrudas.EsLaMismaLineaLogica(resultado.LineaCruda, item.LineaCrudaBase));
+                    if (!existe)
+                        await proveedorServicio.GuardarItemMaestroAsync(resultado.LineaCruda, proveedorId);
+
+
                     seAgregaronLineas = true;
                 }
             }

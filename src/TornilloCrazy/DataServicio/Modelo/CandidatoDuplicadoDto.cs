@@ -29,7 +29,6 @@ public sealed class ProductoResultadoDto
     public int CodigoLista { get; set; }
     public DateTime FecIngreso { get; set; }
     public int LisPreProDataId { get; set; }
-    public string TextoVectorial { get; set; } = string.Empty;
     public string LineaCruda { get; set; } = string.Empty;
     public double Distancia { get; set; }
     public string DescripcionDetallada { get; set; } = string.Empty;

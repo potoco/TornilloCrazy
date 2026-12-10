@@ -84,7 +84,7 @@
             <div class="venta-catalogo">
                 <div class="venta-busqueda">
                     <form id="buscador" class="d-flex gap-2 p-3 border-bottom bg-light">
-                        <input id="buscar" class="form-control form-control-sm" placeholder="Buscar por nombre o código..." aria-label="Buscar productos" maxlength="200" />
+                        <input id="buscar" class="form-control form-control-sm" placeholder="Buscar productos..." aria-label="Buscar por nombre, código, descripción, sinónimos o rubros" maxlength="200" />
                         <button class="btn btn-sm btn-outline-primary" aria-label="Buscar"><i class="bi bi-search"></i></button>
                     </form>
                     <div class="venta-productos">
@@ -106,7 +106,7 @@
                     </div>
                 </div>
             </div>
-            <div class="col-12 col-lg-5 venta-panel-inactivo" id="venta-carrito-panel">
+    <div class="col-12 col-lg-5 venta-panel-inactivo" id="venta-carrito-panel">
                 <form method="post" asp-page-handler="Ingresar" id="venta-form" class="card border-0 shadow rounded-4 overflow-hidden venta-panel"
                       data-borrador-usuario="@(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? User.Identity?.Name ?? "usuario")"
                       data-venta-ingresada="@(Model.VentaIngresada ? "true" : "false")"
@@ -144,7 +144,7 @@
                     </div>
                 </form>
             </div>
-        </div>
-        @section Scripts {
+</div>
+@section Scripts {
         <script src="~/js/venta-edit.js" asp-append-version="true"></script>
-    }
+}

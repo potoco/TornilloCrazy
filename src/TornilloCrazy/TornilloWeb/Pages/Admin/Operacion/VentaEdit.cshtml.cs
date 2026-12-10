@@ -8,7 +8,7 @@ using System.Text.Json;
 
 namespace TornilloWeb.Pages.Admin.Operacion;
 
-public class VentaEditModel(FerreteriaDbContext context, VentaService ventas, ILogger<VentaEditModel> logger) : PageModel
+public class VentaEditModel(FerreteriaDbContext context, VentaService ventas, ProductoService productosService, ILogger<VentaEditModel> logger) : PageModel
 {
     [BindProperty, Range(1, int.MaxValue)] public int ClienteId { get; set; }
     [BindProperty, Range(0, 100)] public decimal IvaPorcentaje { get; set; } = 21;
@@ -22,16 +22,8 @@ public class VentaEditModel(FerreteriaDbContext context, VentaService ventas, IL
     public async Task<IActionResult> OnGetProductosAsync(string? buscar, int pagina = 1)
     {
         pagina = Math.Clamp(pagina, 1, 100000);
-        var query = context.Productos.AsNoTracking().Where(p => p.Estado >= 0);
-        if (!string.IsNullOrWhiteSpace(buscar))
-        {
-            var texto = buscar.Trim();
-            query = query.Where(p => p.Nombre.Contains(texto) || (p.Codigo != null && p.Codigo.Contains(texto)));
-        }
-        var total = await query.CountAsync();
-        var productos = await query.OrderBy(p => p.Nombre).ThenBy(p => p.ProductoId)
-            .Skip((pagina - 1) * 10).Take(10)
-            .Select(p => new
+        var (productos, total) = await productosService.BuscarProductosPorNombreAsync(buscar, pagina, 10,
+            p => new
             {
                 id = p.ProductoId, nombre = p.Nombre, codigo = p.Codigo, stock = p.Cantidad,
                 precio = p.PrecioUnitario, rubros = p.Rubros, sinonimos = p.Sinonimos,
@@ -39,12 +31,13 @@ public class VentaEditModel(FerreteriaDbContext context, VentaService ventas, IL
                 imagen = context.ProductoImagenes.Where(i => i.ProductoId == p.ProductoId)
                     .OrderByDescending(i => i.EsPrincipal).ThenByDescending(i => i.ProductoImagenId)
                     .Select(i => i.NombreArchivo).FirstOrDefault()
-            }).ToListAsync();
-        return new JsonResult(new { productos, total, pagina });
+            });
+        return new JsonResult(new { productos = productos.OrderBy(p => p.nombre), total, pagina });
     }
 
     public async Task<IActionResult> OnPostIngresarAsync()
     {
+
         if (ModelState.IsValid)
         {
             try

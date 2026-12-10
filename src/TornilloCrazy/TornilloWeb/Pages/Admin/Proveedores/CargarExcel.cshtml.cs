@@ -4,6 +4,7 @@ using DataServicio.Servicio;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Caching.Memory;
+using Serilog;
 using System.ComponentModel.DataAnnotations;
 using TornilloWeb.Servicio;
 
@@ -24,6 +25,7 @@ public class CargarExcelModel : PageModel
     private readonly IWebHostEnvironment _environment;
     private readonly IMemoryCache _memoryCache;
     private readonly ProveedorService _proveedorService;
+    private readonly Serilog.ILogger _log = Log.ForContext<CargarExcelModel>();
 
     [BindProperty]
     public IFormFile? ArchivoExcel { get; set; }
@@ -89,85 +91,129 @@ public class CargarExcelModel : PageModel
 
     public async Task<IActionResult> OnPostAsync()
     {
-        if (ArchivoExcel is null || ArchivoExcel.Length == 0)
+        _log.Information("Inicio de carga de archivo Excel. Archivo: {NombreArchivo}, Tamaño: {Tamaño}",
+            ArchivoExcel?.FileName, ArchivoExcel?.Length ?? 0);
+
+        try
         {
-            MensajeError = "Debe seleccionar un archivo Excel.";
+            if (ArchivoExcel is null || ArchivoExcel.Length == 0)
+            {
+                MensajeError = "Debe seleccionar un archivo Excel.";
+                _log.Warning("La carga de Excel se canceló porque no se seleccionó un archivo.");
+                return Page();
+            }
+
+            var extension = Path.GetExtension(ArchivoExcel.FileName);
+            if (!string.Equals(extension, ".xlsx", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(extension, ".xls", StringComparison.OrdinalIgnoreCase))
+            {
+                MensajeError = "El archivo debe ser un Excel válido (.xlsx o .xls).";
+                _log.Warning("La carga de Excel se canceló por una extensión no válida. Extensión: {Extension}", extension);
+                return Page();
+            }
+
+            var targetDirectory = Path.Combine(_environment.ContentRootPath, "AppData", "tmp", "lprecios");
+            Directory.CreateDirectory(targetDirectory);
+
+            NombreOriginalArchivo = Path.GetFileName(ArchivoExcel.FileName);
+            var baseName = Path.GetFileNameWithoutExtension(NombreOriginalArchivo);
+            var safeBaseName = string.Join("_", baseName.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+            var uniqueSuffix = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff");
+            NombreArchivoGuardado = $"{safeBaseName}_{uniqueSuffix}{extension}";
+            var fullPath = Path.Combine(targetDirectory, NombreArchivoGuardado);
+
+            await using (var stream = System.IO.File.Create(fullPath))
+            {
+                await ArchivoExcel.CopyToAsync(stream);
+            }
+
+            var respuesta = BuildFromExcel.ExtraerData(fullPath);
+
+            if (!respuesta.Exito)
+            {
+                MensajeError = string.IsNullOrWhiteSpace(respuesta.MensajeError)
+                    ? "No se pudo procesar el archivo Excel."
+                    : respuesta.MensajeError;
+                _log.Warning("No se pudo procesar el archivo Excel {NombreArchivo}. Motivo: {Motivo}",
+                    NombreArchivoGuardado, MensajeError);
+                return Page();
+            }
+
+            var todosLosResultados = respuesta.Salida ?? [];
+
+            LoteId = Guid.NewGuid().ToString("N");
+            PageNumber = 1;
+            FiltroDescripcion = null;
+
+            _memoryCache.Set(LoteId, new ResultadoExcelCache
+            {
+                Items = todosLosResultados,
+                NombreOriginalArchivo = NombreOriginalArchivo,
+                NombreArchivoGuardado = NombreArchivoGuardado,
+                FullPathArchivoGuardado = fullPath
+            }, new MemoryCacheEntryOptions
+            {
+                SlidingExpiration = TimeSpan.FromMinutes(30)
+            });
+
+            TieneResultadosProcesados = true;
+            AplicarPaginacion(todosLosResultados);
+            MensajeExito = $"Archivo cargado y procesado: {NombreArchivoGuardado}";
+            Proveedores = await _proveedorService.ObtenerProveedoresAsync();
+
+            _log.Information("Archivo Excel cargado y procesado correctamente. Lote: {LoteId}, Archivo: {NombreArchivo}, Productos: {Cantidad}",
+                LoteId, NombreArchivoGuardado, todosLosResultados.Count);
             return Page();
         }
-
-        var extension = Path.GetExtension(ArchivoExcel.FileName);
-        if (!string.Equals(extension, ".xlsx", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(extension, ".xls", StringComparison.OrdinalIgnoreCase))
+        catch (Exception ex)
         {
-            MensajeError = "El archivo debe ser un Excel válido (.xlsx o .xls).";
-            return Page();
+            _log.Error(ex, "Error inesperado al cargar o procesar el archivo Excel {NombreArchivo}.", ArchivoExcel?.FileName);
+            throw;
         }
-
-        var targetDirectory = Path.Combine(_environment.ContentRootPath, "AppData", "tmp", "lprecios");
-        Directory.CreateDirectory(targetDirectory);
-
-        NombreOriginalArchivo = Path.GetFileName(ArchivoExcel.FileName);
-        var baseName = Path.GetFileNameWithoutExtension(NombreOriginalArchivo);
-        var safeBaseName = string.Join("_", baseName.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
-        var uniqueSuffix = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff");
-        NombreArchivoGuardado = $"{safeBaseName}_{uniqueSuffix}{extension}";
-        var fullPath = Path.Combine(targetDirectory, NombreArchivoGuardado);
-
-        await using (var stream = System.IO.File.Create(fullPath))
-        {
-            await ArchivoExcel.CopyToAsync(stream);
-        }
-
-        var respuesta = BuildFromExcel.ExtraerData(fullPath);
-
-        if (!respuesta.Exito)
-        {
-            MensajeError = string.IsNullOrWhiteSpace(respuesta.MensajeError)
-                ? "No se pudo procesar el archivo Excel."
-                : respuesta.MensajeError;
-            return Page();
-        }
-
-        var todosLosResultados = respuesta.Salida ?? [];
-
-        LoteId = Guid.NewGuid().ToString("N");
-        PageNumber = 1;
-        FiltroDescripcion = null;
-
-        _memoryCache.Set(LoteId, new ResultadoExcelCache
-        {
-            Items = todosLosResultados,
-            NombreOriginalArchivo = NombreOriginalArchivo,
-            NombreArchivoGuardado = NombreArchivoGuardado,
-            FullPathArchivoGuardado = fullPath
-        }, new MemoryCacheEntryOptions
-        {
-            SlidingExpiration = TimeSpan.FromMinutes(30)
-        });
-
-        TieneResultadosProcesados = true;
-        AplicarPaginacion(todosLosResultados);
-        MensajeExito = $"Archivo cargado y procesado: {NombreArchivoGuardado}";
-        Proveedores = await _proveedorService.ObtenerProveedoresAsync();
-
-        return Page();
     }
 
     public async Task<IActionResult> OnPostAsociarExcelProveedor()
     {
-        CargarDesdeCache();
-        if (!ModelState.IsValid)
+        _log.Information("Inicio de asociación de archivo Excel. Proveedor: {ProveedorId}, Lote: {LoteId}",
+            ProveedorId, LoteId);
+
+        try
         {
-            return RedirectToPage("/CargarExcel", new { LoteId, PageNumber, FiltroDescripcion });
+            CargarDesdeCache();
+            if (!ModelState.IsValid)
+            {
+                _log.Warning("No se pudo asociar el Excel porque ModelState es inválido. Proveedor: {ProveedorId}, Lote: {LoteId}",
+                    ProveedorId, LoteId);
+                return RedirectToPage("/CargarExcel", new { LoteId, PageNumber, FiltroDescripcion });
+            }
+
+            if (string.IsNullOrWhiteSpace(FullPathArchivoGuardado) ||
+                string.IsNullOrWhiteSpace(NombreArchivoGuardado) ||
+                string.IsNullOrWhiteSpace(NombreOriginalArchivo))
+            {
+                _log.Warning("No se pudo asociar el Excel porque no se encontraron los datos del lote {LoteId} en caché.", LoteId);
+                return RedirectToPage("/CargarExcel", new { LoteId, PageNumber, FiltroDescripcion });
+            }
+
+            var targetDirectory = Path.Combine(_environment.ContentRootPath, "AppData", "Proveedores", $"Proveedor-{ProveedorId}");
+            Directory.CreateDirectory(targetDirectory);
+            System.IO.File.Copy(FullPathArchivoGuardado, Path.Combine(targetDirectory, NombreArchivoGuardado), true);
+
+            var responseListp = await _proveedorService.RegistrarListaPrecioAsync(
+                ProveedorId.Value,
+                NombreArchivoGuardado,
+                NombreOriginalArchivo);
+
+            _log.Information("Archivo Excel asociado correctamente. Proveedor: {ProveedorId}, ListaPrecioId: {ListaPrecioId}, Archivo: {NombreArchivo}",
+                ProveedorId, responseListp.ListaPrecioProveedorId, NombreArchivoGuardado);
+            return RedirectToPage("CargarExcel", new { LoteId, PageNumber, FiltroDescripcion });
         }
-        
-        var targetDirectory = Path.Combine(_environment.ContentRootPath, "AppData", "Proveedores", $"Proveedor-{ProveedorId}");
-        Directory.CreateDirectory(targetDirectory);
-        System.IO.File.Copy(FullPathArchivoGuardado, Path.Combine(targetDirectory, NombreArchivoGuardado), true);
-
-        var responseListp = await _proveedorService.RegistrarListaPrecioAsync(ProveedorId.Value, NombreArchivoGuardado, NombreOriginalArchivo);
-
-        return RedirectToPage("CargarExcel", new { LoteId, PageNumber, FiltroDescripcion });
+        catch (Exception ex)
+        {
+            _log.Error(ex, "Error inesperado al asociar el archivo Excel al proveedor {ProveedorId}. Lote: {LoteId}.",
+                ProveedorId, LoteId);
+            throw;
+        }
     }
 
     private void CargarDesdeCache()
