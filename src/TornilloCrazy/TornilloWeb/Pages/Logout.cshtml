@@ -1,2 +1,6 @@
 @page
 @model TornilloWeb.Pages.LogoutModel
+@if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+{
+    <div class="alert alert-danger" role="alert">@Model.MensajeError</div>
+}

@@ -6,17 +6,139 @@ using System.Globalization;
 using System.Linq.Expressions;
 using System.Text;
 using System.Text.Json;
+using Serilog;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace DataServicio.Servicio;
 
 public class ProductoService
 {
+    public sealed record ProductoVentaDto(
+        int ProductoId,
+        string Nombre,
+        string? Codigo,
+        int Cantidad,
+        decimal PrecioUnitario,
+        string Rubros,
+        string Sinonimos,
+        string? DescripcionDetallada,
+        string? Imagen);
+
     private readonly FerreteriaDbContext _context;
+    private readonly Serilog.ILogger _log = Log.ForContext<ProductoService>();
 
     public ProductoService(FerreteriaDbContext context)
     {
         _context = context;
+    }
+
+    public Task<ProductoTbl?> ObtenerProductoPorIdAsync(int productoId) =>
+        _context.Productos
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.ProductoId == productoId);
+
+    public async Task<ProductoTbl> CrearProductoAsync(
+        string nombre,
+        string rubros,
+        string sinonimos,
+        string? codigo,
+        int cantidad,
+        int cantMinima,
+        decimal precioUnitario,
+        string? descripcionDetallada)
+    {
+        var producto = new ProductoTbl
+        {
+            Nombre = nombre,
+            Rubros = rubros,
+            Sinonimos = sinonimos,
+            Codigo = codigo,
+            Cantidad = cantidad,
+            CantMinima = cantMinima,
+            PrecioUnitario = precioUnitario,
+            DescripcionDetallada = descripcionDetallada,
+            Estado = 0
+        };
+
+        _context.Productos.Add(producto);
+        await _context.SaveChangesAsync();
+        _log.Information("Producto creado. Id: {ProductoId}, Nombre: {Nombre}.", producto.ProductoId, producto.Nombre);
+        return producto;
+    }
+
+    public async Task<bool> ActualizarProductoAsync(
+        int productoId,
+        string nombre,
+        string rubros,
+        string sinonimos,
+        string? codigo,
+        int cantidad,
+        int cantMinima,
+        decimal precioUnitario,
+        string? descripcionDetallada)
+    {
+        var producto = await _context.Productos.FirstOrDefaultAsync(p => p.ProductoId == productoId);
+        if (producto is null)
+        {
+            _log.Warning("No se pudo actualizar el producto {ProductoId} porque no existe.", productoId);
+            return false;
+        }
+
+        producto.Nombre = nombre;
+        producto.Rubros = rubros;
+        producto.Sinonimos = sinonimos;
+        producto.Codigo = codigo;
+        producto.Cantidad = cantidad;
+        producto.CantMinima = cantMinima;
+        producto.PrecioUnitario = precioUnitario;
+        producto.DescripcionDetallada = descripcionDetallada;
+
+        await _context.SaveChangesAsync();
+        _log.Information("Producto actualizado. Id: {ProductoId}.", productoId);
+        return true;
+    }
+
+    public async Task<bool> BajaLogicaProductoAsync(int productoId)
+    {
+        var producto = await _context.Productos.FirstOrDefaultAsync(p => p.ProductoId == productoId);
+        if (producto is null)
+        {
+            _log.Warning("No se pudo desactivar el producto {ProductoId} porque no existe.", productoId);
+            return false;
+        }
+
+        producto.Estado = -1;
+        await _context.SaveChangesAsync();
+        _log.Information("Producto desactivado. Id: {ProductoId}.", productoId);
+        return true;
+    }
+
+    public async Task<(List<ProductoVentaDto> Productos, int Total)> BuscarProductosParaVentaAsync(
+        string? textoBuscar,
+        int pagina,
+        int cantidadPorPagina)
+    {
+        var (productos, total) = await BuscarProductosAsync(
+            textoBuscar,
+            pagina,
+            cantidadPorPagina,
+            p => new ProductoVentaDto(
+                p.ProductoId,
+                p.Nombre,
+                p.Codigo,
+                p.Cantidad,
+                p.PrecioUnitario,
+                p.Rubros,
+                p.Sinonimos,
+                p.DescripcionDetallada,
+                _context.ProductoImagenes
+                    .Where(i => i.ProductoId == p.ProductoId)
+                    .OrderByDescending(i => i.EsPrincipal)
+                    .ThenByDescending(i => i.ProductoImagenId)
+                    .Select(i => i.NombreArchivo)
+                    .FirstOrDefault()));
+
+        return (productos, total);
     }
 
     public async Task<List<ProductoTbl>> ListarUltimosProductosAsync(int cantidad = 8)

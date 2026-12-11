@@ -1,11 +1,14 @@
 ﻿using DataServicio.Modelo;
 using DataServicio.Tabla;
 using Microsoft.EntityFrameworkCore;
+using Serilog;
 
 namespace DataServicio.Servicio;
 
 public class UsuarioService
 {
+    public sealed record UsuarioAutenticado(int UsuarioId, string LoginUser);
+
     public sealed record UsuarioDetalle(
         int UsuarioId,
         int PersonaId,
@@ -22,10 +25,26 @@ public class UsuarioService
         List<RolDto> Roles);
 
     private readonly FerreteriaDbContext _dbContext;
+    private readonly Serilog.ILogger _log = Log.ForContext<UsuarioService>();
+
     public UsuarioService(FerreteriaDbContext dbContext)
     {
         _dbContext = dbContext;
     }
+
+    public async Task<UsuarioAutenticado?> AutenticarAsync(string loginUser, string loginPwd)
+    {
+        var usuario = await _dbContext.Usuarios
+            .AsNoTracking()
+            .Where(u => u.LoginUser == loginUser && u.LoginPwd == loginPwd && u.Estado > 0)
+            .Select(u => new UsuarioAutenticado(u.UsuarioId, u.LoginUser))
+            .FirstOrDefaultAsync();
+
+        _log.Information("Consulta de autenticación completada para {Usuario}. Resultado: {Autenticado}.",
+            loginUser, usuario is not null);
+        return usuario;
+    }
+
     public async Task<UsuarioTbl?> ObtenerUsuarioPorNombreAsync(string nombreUsuario)
     {
         return await _dbContext.Usuarios

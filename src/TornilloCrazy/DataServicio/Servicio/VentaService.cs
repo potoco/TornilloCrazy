@@ -1,15 +1,38 @@
 using System.Data;
 using DataServicio.Tabla;
 using Microsoft.EntityFrameworkCore;
+using Serilog;
 
 namespace DataServicio.Servicio;
 
 public class VentaService(FerreteriaDbContext context)
 {
     public sealed record Linea(int ProductoId, int Cantidad, decimal Precio);
+    public sealed record ClienteOpcion(int Id, string Nombre, decimal DescuentoPorcentaje);
+
+    private readonly Serilog.ILogger _log = Log.ForContext<VentaService>();
+
+    public async Task<List<ClienteOpcion>> ObtenerClientesActivosAsync()
+    {
+        var clientes = await context.Clientes
+            .AsNoTracking()
+            .Where(c => c.Estado >= 0)
+            .OrderBy(c => c.Persona.Nombre)
+            .Select(c => new ClienteOpcion(
+                c.ClienteId,
+                c.Persona.Nombre + " " + c.Persona.ApePaterno,
+                c.DescuentoPorcentaje))
+            .ToListAsync();
+
+        _log.Information("Se cargaron {Cantidad} clientes activos para la venta.", clientes.Count);
+        return clientes;
+    }
 
     public async Task IngresarAsync(int clienteId, decimal ivaPorcentaje, IReadOnlyCollection<Linea> lineas)
     {
+        _log.Information("Inicio del ingreso de venta. Cliente: {ClienteId}, Líneas: {Cantidad}, IVA: {Iva}.",
+            clienteId, lineas.Count, ivaPorcentaje);
+
         if (lineas.Count == 0 || lineas.Count > 200 || lineas.Any(x => x.Cantidad <= 0) ||
             lineas.Select(x => x.ProductoId).Distinct().Count() != lineas.Count)
             throw new InvalidOperationException("El carrito debe contener entre 1 y 200 productos distintos con cantidades válidas.");
@@ -64,9 +87,11 @@ public class VentaService(FerreteriaDbContext context)
                 StockControl = m.Stock
             }).ToList()
         };
-        // EF resuelve las claves de la cabecera y los movimientos al guardar sus vínculos.
         context.Ventas.Add(venta);
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        _log.Information("Venta {VentaId} ingresada correctamente. Cliente: {ClienteId}, Total: {Total}.",
+            venta.VentaId, clienteId, venta.Total);
     }
 }

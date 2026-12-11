@@ -9,6 +9,11 @@
     <span class="text-muted small">Preferencias de visualización del sitio.</span>
 </div>
 
+@if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+{
+    <div class="alert alert-danger" role="alert">@Model.MensajeError</div>
+}
+
 <div class="row g-4">
     <div class="col-12 col-lg-6">
         <div class="card border-0 shadow rounded-4 overflow-hidden">

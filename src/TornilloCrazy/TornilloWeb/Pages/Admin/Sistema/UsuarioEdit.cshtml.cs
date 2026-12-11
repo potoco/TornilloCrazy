@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.ComponentModel.DataAnnotations;
 using DataServicio.Modelo;
 using DataServicio.Servicio;
+using Serilog;
 
 namespace TornilloWeb.Pages.Admin.Sistema
 {
@@ -65,6 +66,7 @@ namespace TornilloWeb.Pages.Admin.Sistema
 
         private readonly UsuarioService _usuarioService;
         private readonly PersonaService _personaService;
+        private readonly Serilog.ILogger _log = Log.ForContext<UsuarioEditModel>();
 
         public UsuarioEditModel(UsuarioService usuarioService, PersonaService personaService)
         {
@@ -100,7 +102,25 @@ namespace TornilloWeb.Pages.Admin.Sistema
 
         public async Task OnGetAsync()
         {
-            await CargarPaginaAsync(UsuarioId);
+            try
+            {
+                await CargarPaginaAsync(UsuarioId);
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnGetAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnGetAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                return;
+            }
         }
 
         public async Task<IActionResult> OnPostCrearAsync()
@@ -135,8 +155,16 @@ namespace TornilloWeb.Pages.Admin.Sistema
             }
             catch (InvalidOperationException ex)
             {
+                _log.Warning(ex, "No se pudo crear el usuario {LoginUser}: {Motivo}", UsuarioInput.LoginUser, ex.Message);
                 MensajeError = ex.Message;
                 await CargarPaginaAsync(null);
+                return Page();
+            }
+            catch (Exception ex)
+            {
+                _log.Error(ex, "Error inesperado al crear el usuario {LoginUser}.", UsuarioInput.LoginUser);
+                MensajeError = "No se pudo crear el usuario. Intente nuevamente.";
+                await CargarPaginaSeguroAsync(null);
                 return Page();
             }
         }
@@ -167,136 +195,385 @@ namespace TornilloWeb.Pages.Admin.Sistema
             }
             catch (InvalidOperationException ex)
             {
+                _log.Warning(ex, "No se pudo actualizar el usuario {UsuarioId}: {Motivo}", usuarioId, ex.Message);
                 MensajeError = ex.Message;
                 await CargarPaginaAsync(usuarioId);
+                return Page();
+            }
+            catch (Exception ex)
+            {
+                _log.Error(ex, "Error inesperado al actualizar el usuario {UsuarioId}.", usuarioId);
+                MensajeError = "No se pudo actualizar el usuario. Intente nuevamente.";
+                await CargarPaginaSeguroAsync(usuarioId);
                 return Page();
             }
         }
 
         public async Task<IActionResult> OnPostEliminarUsuarioAsync(int usuarioId)
         {
-            await _usuarioService.BajaLogicaUsuarioAsync(usuarioId);
-            MensajeOk = "Usuario desactivado correctamente.";
-            return RedirectToPage();
+            try
+            {
+                await _usuarioService.BajaLogicaUsuarioAsync(usuarioId);
+                MensajeOk = "Usuario desactivado correctamente.";
+                return RedirectToPage();
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostEliminarUsuarioAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostEliminarUsuarioAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
+                return Page();
+            }
         }
 
         public async Task<IActionResult> OnPostAsignarRolAsync(int usuarioId, int rolId)
         {
-            await _usuarioService.AsignarRolAsync(usuarioId, rolId);
-            MensajeOk = "Rol asignado correctamente.";
-            return RedirectToPage(new { usuarioId });
+            try
+            {
+                await _usuarioService.AsignarRolAsync(usuarioId, rolId);
+                MensajeOk = "Rol asignado correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostAsignarRolAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostAsignarRolAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
+                return Page();
+            }
         }
 
         public async Task<IActionResult> OnPostQuitarRolAsync(int usuarioId, int rolId)
         {
-            await _usuarioService.QuitarRolAsync(usuarioId, rolId);
-            MensajeOk = "Rol quitado correctamente.";
-            return RedirectToPage(new { usuarioId });
+            try
+            {
+                await _usuarioService.QuitarRolAsync(usuarioId, rolId);
+                MensajeOk = "Rol quitado correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostQuitarRolAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostQuitarRolAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
+                return Page();
+            }
         }
 
         public async Task<IActionResult> OnPostAgregarDireccionAsync(int usuarioId, int personaId)
         {
-            ModelState.Clear();
-            if (!TryValidateModel(DireccionInput, nameof(DireccionInput)))
+            try
             {
-                await CargarPaginaAsync(usuarioId);
+                ModelState.Clear();
+                if (!TryValidateModel(DireccionInput, nameof(DireccionInput)))
+                {
+                    await CargarPaginaAsync(usuarioId);
+                    return Page();
+                }
+
+                await _personaService.AgregarDireccionAsync(personaId, DireccionInput.Calle, DireccionInput.Numero, DireccionInput.Piso, DireccionInput.Depto);
+                MensajeOk = "Dirección agregada correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostAgregarDireccionAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostAgregarDireccionAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
                 return Page();
             }
-
-            await _personaService.AgregarDireccionAsync(personaId, DireccionInput.Calle, DireccionInput.Numero, DireccionInput.Piso, DireccionInput.Depto);
-            MensajeOk = "Dirección agregada correctamente.";
-            return RedirectToPage(new { usuarioId });
         }
 
         public async Task<IActionResult> OnPostActualizarDireccionAsync(int usuarioId, int personaId, int direccionId, string calle, string? numero, string? piso, string? depto)
         {
-            if (string.IsNullOrWhiteSpace(calle))
+            try
             {
-                MensajeError = "La calle es obligatoria.";
-                await CargarPaginaAsync(usuarioId);
+                if (string.IsNullOrWhiteSpace(calle))
+                {
+                    MensajeError = "La calle es obligatoria.";
+                    await CargarPaginaAsync(usuarioId);
+                    return Page();
+                }
+
+                await _personaService.ActualizarDireccionAsync(personaId, direccionId, calle, numero, piso, depto);
+                MensajeOk = "Dirección actualizada correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostActualizarDireccionAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostActualizarDireccionAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
                 return Page();
             }
-
-            await _personaService.ActualizarDireccionAsync(personaId, direccionId, calle, numero, piso, depto);
-            MensajeOk = "Dirección actualizada correctamente.";
-            return RedirectToPage(new { usuarioId });
         }
 
         public async Task<IActionResult> OnPostEliminarDireccionAsync(int usuarioId, int personaId, int direccionId)
         {
-            await _personaService.EliminarDireccionAsync(personaId, direccionId);
-            MensajeOk = "Dirección eliminada correctamente.";
-            return RedirectToPage(new { usuarioId });
+            try
+            {
+                await _personaService.EliminarDireccionAsync(personaId, direccionId);
+                MensajeOk = "Dirección eliminada correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostEliminarDireccionAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostEliminarDireccionAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
+                return Page();
+            }
         }
 
         public async Task<IActionResult> OnPostAgregarTelefonoAsync(int usuarioId, int personaId)
         {
-            ModelState.Clear();
-            if (!TryValidateModel(TelefonoInput, nameof(TelefonoInput)))
+            try
             {
-                await CargarPaginaAsync(usuarioId);
+                ModelState.Clear();
+                if (!TryValidateModel(TelefonoInput, nameof(TelefonoInput)))
+                {
+                    await CargarPaginaAsync(usuarioId);
+                    return Page();
+                }
+
+                await _personaService.AgregarTelefonoAsync(personaId, TelefonoInput.Telefono);
+                MensajeOk = "Teléfono agregado correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostAgregarTelefonoAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostAgregarTelefonoAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
                 return Page();
             }
-
-            await _personaService.AgregarTelefonoAsync(personaId, TelefonoInput.Telefono);
-            MensajeOk = "Teléfono agregado correctamente.";
-            return RedirectToPage(new { usuarioId });
         }
 
         public async Task<IActionResult> OnPostActualizarTelefonoAsync(int usuarioId, int personaId, int telefonoId, string telefono)
         {
-            if (string.IsNullOrWhiteSpace(telefono))
+            try
             {
-                MensajeError = "El teléfono es obligatorio.";
-                await CargarPaginaAsync(usuarioId);
+                if (string.IsNullOrWhiteSpace(telefono))
+                {
+                    MensajeError = "El teléfono es obligatorio.";
+                    await CargarPaginaAsync(usuarioId);
+                    return Page();
+                }
+
+                await _personaService.ActualizarTelefonoAsync(personaId, telefonoId, telefono);
+                MensajeOk = "Teléfono actualizado correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostActualizarTelefonoAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostActualizarTelefonoAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
                 return Page();
             }
-
-            await _personaService.ActualizarTelefonoAsync(personaId, telefonoId, telefono);
-            MensajeOk = "Teléfono actualizado correctamente.";
-            return RedirectToPage(new { usuarioId });
         }
 
         public async Task<IActionResult> OnPostEliminarTelefonoAsync(int usuarioId, int personaId, int telefonoId)
         {
-            await _personaService.EliminarTelefonoAsync(personaId, telefonoId);
-            MensajeOk = "Teléfono eliminado correctamente.";
-            return RedirectToPage(new { usuarioId });
+            try
+            {
+                await _personaService.EliminarTelefonoAsync(personaId, telefonoId);
+                MensajeOk = "Teléfono eliminado correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostEliminarTelefonoAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostEliminarTelefonoAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
+                return Page();
+            }
         }
 
         public async Task<IActionResult> OnPostAgregarEmailAsync(int usuarioId, int personaId)
         {
-            ModelState.Clear();
-            if (!TryValidateModel(EmailInput, nameof(EmailInput)))
+            try
             {
-                await CargarPaginaAsync(usuarioId);
+                ModelState.Clear();
+                if (!TryValidateModel(EmailInput, nameof(EmailInput)))
+                {
+                    await CargarPaginaAsync(usuarioId);
+                    return Page();
+                }
+
+                await _personaService.AgregarEmailAsync(personaId, EmailInput.Email);
+                MensajeOk = "Email agregado correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostAgregarEmailAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostAgregarEmailAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
                 return Page();
             }
-
-            await _personaService.AgregarEmailAsync(personaId, EmailInput.Email);
-            MensajeOk = "Email agregado correctamente.";
-            return RedirectToPage(new { usuarioId });
         }
 
         public async Task<IActionResult> OnPostActualizarEmailAsync(int usuarioId, int personaId, int emailId, string email)
         {
-            if (string.IsNullOrWhiteSpace(email))
+            try
             {
-                MensajeError = "El email es obligatorio.";
-                await CargarPaginaAsync(usuarioId);
+                if (string.IsNullOrWhiteSpace(email))
+                {
+                    MensajeError = "El email es obligatorio.";
+                    await CargarPaginaAsync(usuarioId);
+                    return Page();
+                }
+
+                await _personaService.ActualizarEmailAsync(personaId, emailId, email);
+                MensajeOk = "Email actualizado correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostActualizarEmailAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostActualizarEmailAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
                 return Page();
             }
-
-            await _personaService.ActualizarEmailAsync(personaId, emailId, email);
-            MensajeOk = "Email actualizado correctamente.";
-            return RedirectToPage(new { usuarioId });
         }
 
         public async Task<IActionResult> OnPostEliminarEmailAsync(int usuarioId, int personaId, int emailId)
         {
-            await _personaService.EliminarEmailAsync(personaId, emailId);
-            MensajeOk = "Email eliminado correctamente.";
-            return RedirectToPage(new { usuarioId });
+            try
+            {
+                await _personaService.EliminarEmailAsync(personaId, emailId);
+                MensajeOk = "Email eliminado correctamente.";
+                return RedirectToPage(new { usuarioId });
+
+            }
+            catch (Exception ex)
+            {
+                if (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnPostEliminarEmailAsync", ex.Message);
+                    MensajeError = ex.Message;
+                }
+                else
+                {
+                    _log.Error(ex, "Error inesperado en {Handler}.", "OnPostEliminarEmailAsync");
+                    MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+                }
+                await CargarPaginaSeguroAsync(UsuarioId);
+                return Page();
+            }
+        }
+
+        private async Task CargarPaginaSeguroAsync(int? usuarioId)
+        {
+            try
+            {
+                await CargarPaginaAsync(usuarioId);
+            }
+            catch (Exception ex)
+            {
+                _log.Error(ex, "No se pudieron recargar los datos de usuarios para {UsuarioId}.", usuarioId);
+                MensajeError ??= "No se pudieron cargar todos los datos de la página.";
+            }
         }
 
         private async Task CargarPaginaAsync(int? usuarioId)

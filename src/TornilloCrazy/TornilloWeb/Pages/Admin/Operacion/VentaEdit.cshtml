@@ -68,6 +68,10 @@
 {
     <div class="alert alert-success rounded-3">@Model.MensajeOk</div>
 }
+@if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+{
+    <div class="alert alert-danger rounded-3">@Model.MensajeError</div>
+}
 <div asp-validation-summary="All" class="text-danger"></div>
 <div id="venta-error" class="alert alert-danger d-none" role="alert"></div>
 <div class="venta-tabs nav nav-pills" role="tablist" aria-label="Secciones de la venta">

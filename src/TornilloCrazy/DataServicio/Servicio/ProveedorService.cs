@@ -2,17 +2,54 @@
 using DataServicio.Tabla;
 using Microsoft.Data.SqlTypes;
 using Microsoft.EntityFrameworkCore;
+using Serilog;
 
 namespace DataServicio.Servicio;
 
 public class ProveedorService
 {
     private readonly FerreteriaDbContext _dbContext;
+    private readonly PersonaService _personaService;
+    private readonly Serilog.ILogger _log = Log.ForContext<ProveedorService>();
 
-    public ProveedorService(FerreteriaDbContext dbContext)
+    public ProveedorService(FerreteriaDbContext dbContext, PersonaService personaService)
     {
         _dbContext = dbContext;
+        _personaService = personaService;
     }
+
+    public Task<PersonaService.ProveedorPersonaDetalle?> ObtenerDetalleProveedorAsync(int proveedorId) =>
+        _personaService.ObtenerDetalleProveedorAsync(proveedorId);
+
+    public Task ActualizarDatosPersonaAsync(int personaId, string cuit, string razonSocial) =>
+        _personaService.ActualizarDatosPersonaAsync(personaId, cuit, razonSocial);
+
+    public Task AgregarDireccionAsync(int personaId, string calle, string? numero, string? piso, string? depto) =>
+        _personaService.AgregarDireccionAsync(personaId, calle, numero, piso, depto);
+
+    public Task ActualizarDireccionAsync(int personaId, int direccionId, string calle, string? numero, string? piso, string? depto) =>
+        _personaService.ActualizarDireccionAsync(personaId, direccionId, calle, numero, piso, depto);
+
+    public Task EliminarDireccionAsync(int personaId, int direccionId) =>
+        _personaService.EliminarDireccionAsync(personaId, direccionId);
+
+    public Task AgregarTelefonoAsync(int personaId, string telefono) =>
+        _personaService.AgregarTelefonoAsync(personaId, telefono);
+
+    public Task ActualizarTelefonoAsync(int personaId, int telefonoId, string telefono) =>
+        _personaService.ActualizarTelefonoAsync(personaId, telefonoId, telefono);
+
+    public Task EliminarTelefonoAsync(int personaId, int telefonoId) =>
+        _personaService.EliminarTelefonoAsync(personaId, telefonoId);
+
+    public Task AgregarEmailAsync(int personaId, string email) =>
+        _personaService.AgregarEmailAsync(personaId, email);
+
+    public Task ActualizarEmailAsync(int personaId, int emailId, string email) =>
+        _personaService.ActualizarEmailAsync(personaId, emailId, email);
+
+    public Task EliminarEmailAsync(int personaId, int emailId) =>
+        _personaService.EliminarEmailAsync(personaId, emailId);
 
     public async Task<ProveedorDto> CrearProveedorAsync(string cuit, string razonSocial)
     {
@@ -35,6 +72,8 @@ public class ProveedorService
         _dbContext.Proveedores.Add(proveedor);
         await _dbContext.SaveChangesAsync();
 
+        _log.Information("Proveedor creado. Id: {ProveedorId}, Persona: {PersonaId}.",
+            proveedor.ProveedorId, persona.PersonaId);
         return new ProveedorDto(
             proveedor.ProveedorId,
             persona.PersonaId,
@@ -80,6 +119,7 @@ public class ProveedorService
 
         proveedor.Estado = 0;
         await _dbContext.SaveChangesAsync();
+        _log.Information("Proveedor desactivado. Id: {ProveedorId}.", proveedorId);
     }
 
     public async Task<ListaPrecioArchivoDto> RegistrarListaPrecioAsync(int proveedorId,string nombreArchivoGuid,string nombreArchivoOriginal)
@@ -99,6 +139,8 @@ public class ProveedorService
         _dbContext.ListaPrecioProveedores.Add(registro);
         await _dbContext.SaveChangesAsync();
 
+        _log.Information("Lista de precios registrada. Proveedor: {ProveedorId}, Lista: {ListaPrecioId}.",
+            proveedorId, registro.ListaPrecioProveedorId);
         return new ListaPrecioArchivoDto(
             registro.ListaPrecioProveedorId,
             proveedorId,

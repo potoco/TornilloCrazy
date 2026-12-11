@@ -145,8 +145,12 @@
             const url = new URL(location.href); url.search = '';
             url.searchParams.set('handler', 'Productos'); url.searchParams.set('buscar', $('buscar').value); url.searchParams.set('pagina', nuevaPagina);
             const response = await fetch(url, { signal: request.signal, headers: { Accept: 'application/json' } });
-            if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error();
+            if (!response.headers.get('content-type')?.includes('application/json')) throw new Error();
             const data = await response.json();
+            if (!response.ok || data.success !== true) {
+                error(data.error || 'No se pudieron cargar los productos. Volvé a buscar para reintentar.');
+                return;
+            }
             productos = data.productos; pagina = data.pagina; total = data.total;
             $('productos-total').textContent = total;
             $('pagina').textContent = `${total ? (pagina - 1) * 10 + 1 : 0}–${Math.min(pagina * 10, total)} de ${total}`;

@@ -40,8 +40,8 @@ public class CargarExcelModel : PageModel
     public string? FiltroDescripcion { get; set; }
 
     public List<ProductoFromExcelDto> Resultados { get; private set; } = [];
-    public string? MensajeError { get; private set; }
-    public string? MensajeExito { get; private set; }
+    [TempData] public string? MensajeError { get; set; }
+    [TempData] public string? MensajeExito { get; set; }
     public string? NombreOriginalArchivo { get; private set; }
     public string? NombreArchivoGuardado { get; private set; }
     public string? FullPathArchivoGuardado { get; private set; }
@@ -52,7 +52,7 @@ public class CargarExcelModel : PageModel
     public int CurrentPage => PageNumber < 1 ? 1 : PageNumber;
     public bool TienePaginacion => TotalPages > 1;
     public int StartRowNumber => TotalItems == 0 ? 0 : ((CurrentPage - 1) * PageSize) + 1;
-    
+
     [BindProperty]
     [Required(ErrorMessage = "Debe seleccionar un proveedor")]
     public int? ProveedorId { get; set; }
@@ -84,9 +84,27 @@ public class CargarExcelModel : PageModel
 
     public async Task<IActionResult> OnGetAsync()
     {
-        CargarDesdeCache();
-        Proveedores = await _proveedorService.ObtenerProveedoresAsync();
-        return Page();
+        try
+        {
+            CargarDesdeCache();
+            Proveedores = await _proveedorService.ObtenerProveedoresAsync();
+            return Page();
+
+        }
+        catch (Exception ex)
+        {
+            if (ex is InvalidOperationException or KeyNotFoundException)
+            {
+                _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnGetAsync", ex.Message);
+                MensajeError = ex.Message;
+            }
+            else
+            {
+                _log.Error(ex, "Error inesperado en {Handler}.", "OnGetAsync");
+                MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+            }
+            return Page();
+        }
     }
 
     public async Task<IActionResult> OnPostAsync()
@@ -168,7 +186,9 @@ public class CargarExcelModel : PageModel
         catch (Exception ex)
         {
             _log.Error(ex, "Error inesperado al cargar o procesar el archivo Excel {NombreArchivo}.", ArchivoExcel?.FileName);
-            throw;
+            MensajeError = "No se pudo procesar el archivo. Intente nuevamente.";
+            await CargarDatosPaginaAsync();
+            return Page();
         }
     }
 
@@ -182,6 +202,7 @@ public class CargarExcelModel : PageModel
             CargarDesdeCache();
             if (!ModelState.IsValid)
             {
+                MensajeError = "Seleccione un proveedor válido antes de asociar el archivo.";
                 _log.Warning("No se pudo asociar el Excel porque ModelState es inválido. Proveedor: {ProveedorId}, Lote: {LoteId}",
                     ProveedorId, LoteId);
                 return RedirectToPage("/CargarExcel", new { LoteId, PageNumber, FiltroDescripcion });
@@ -191,6 +212,7 @@ public class CargarExcelModel : PageModel
                 string.IsNullOrWhiteSpace(NombreArchivoGuardado) ||
                 string.IsNullOrWhiteSpace(NombreOriginalArchivo))
             {
+                MensajeError = "Los datos del archivo expiraron. Vuelva a cargar el Excel.";
                 _log.Warning("No se pudo asociar el Excel porque no se encontraron los datos del lote {LoteId} en caché.", LoteId);
                 return RedirectToPage("/CargarExcel", new { LoteId, PageNumber, FiltroDescripcion });
             }
@@ -204,6 +226,7 @@ public class CargarExcelModel : PageModel
                 NombreArchivoGuardado,
                 NombreOriginalArchivo);
 
+            MensajeExito = $"Archivo asociado correctamente al proveedor seleccionado: {NombreOriginalArchivo}.";
             _log.Information("Archivo Excel asociado correctamente. Proveedor: {ProveedorId}, ListaPrecioId: {ListaPrecioId}, Archivo: {NombreArchivo}",
                 ProveedorId, responseListp.ListaPrecioProveedorId, NombreArchivoGuardado);
             return RedirectToPage("CargarExcel", new { LoteId, PageNumber, FiltroDescripcion });
@@ -212,7 +235,23 @@ public class CargarExcelModel : PageModel
         {
             _log.Error(ex, "Error inesperado al asociar el archivo Excel al proveedor {ProveedorId}. Lote: {LoteId}.",
                 ProveedorId, LoteId);
-            throw;
+            MensajeError = "No se pudo asociar el archivo. Intente nuevamente.";
+            await CargarDatosPaginaAsync();
+            return Page();
+        }
+    }
+
+    private async Task CargarDatosPaginaAsync()
+    {
+        try
+        {
+            CargarDesdeCache();
+            Proveedores = await _proveedorService.ObtenerProveedoresAsync();
+        }
+        catch (Exception ex)
+        {
+            _log.Error(ex, "No se pudieron recargar los datos de la página de carga de Excel. Lote: {LoteId}", LoteId);
+            MensajeError ??= "No se pudieron cargar todos los datos de la página.";
         }
     }
 

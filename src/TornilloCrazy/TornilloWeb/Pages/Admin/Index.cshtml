@@ -14,7 +14,11 @@
     </form>
     @if (!string.IsNullOrEmpty(Model.Mensaje))
     {
-        <p class="text-muted">@Model.Mensaje</p>
+        <div class="alert alert-success mt-3" role="alert">@Model.Mensaje</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+    {
+        <div class="alert alert-danger mt-3" role="alert">@Model.MensajeError</div>
     }
 
     @if (Model.Resultados.Count > 0)

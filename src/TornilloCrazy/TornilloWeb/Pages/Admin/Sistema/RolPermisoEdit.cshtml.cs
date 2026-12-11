@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.ComponentModel.DataAnnotations;
 using DataServicio.Servicio;
 using DataServicio.Tabla;
+using Serilog;
 
 namespace TornilloWeb.Pages.Admin.Sistema;
 
@@ -41,12 +42,11 @@ public class RolPermisoEditModel : PageModel
     }
 
     private readonly RolPersmisoService _rolPermisoService;
-    private readonly ILogger<RolPermisoEditModel> _logger;
+    private readonly Serilog.ILogger _log = Log.ForContext<RolPermisoEditModel>();
 
-    public RolPermisoEditModel(RolPersmisoService rolPermisoService, ILogger<RolPermisoEditModel> logger)
+    public RolPermisoEditModel(RolPersmisoService rolPermisoService)
     {
         _rolPermisoService = rolPermisoService;
-        _logger = logger;
     }
 
     [BindProperty(SupportsGet = true)]
@@ -86,7 +86,25 @@ public class RolPermisoEditModel : PageModel
 
     public async Task OnGetAsync()
     {
-        await CargarPaginaAsync();
+        try
+        {
+            await CargarPaginaAsync();
+
+        }
+        catch (Exception ex)
+        {
+            if (ex is InvalidOperationException or KeyNotFoundException)
+            {
+                _log.Warning(ex, "Operación de negocio rechazada en {Handler}: {Motivo}", "OnGetAsync", ex.Message);
+                MensajeError = ex.Message;
+            }
+            else
+            {
+                _log.Error(ex, "Error inesperado en {Handler}.", "OnGetAsync");
+                MensajeError = "Ocurrió un error inesperado. Intente nuevamente.";
+            }
+            return;
+        }
     }
 
     public async Task<IActionResult> OnPostCrearRolAsync()
@@ -104,7 +122,14 @@ public class RolPermisoEditModel : PageModel
         }
         catch (InvalidOperationException ex)
         {
+            _log.Warning(ex, "No se pudo crear el rol: {Motivo}", ex.Message);
             MensajeError = ex.Message;
+            return await VolverAlFormularioAsync();
+        }
+        catch (Exception ex)
+        {
+            _log.Error(ex, "Error inesperado al crear el rol.");
+            MensajeError = "No se pudo crear el rol. Intente nuevamente.";
             return await VolverAlFormularioAsync();
         }
     }
@@ -125,13 +150,21 @@ public class RolPermisoEditModel : PageModel
         }
         catch (InvalidOperationException ex)
         {
+            _log.Warning(ex, "No se pudo actualizar el rol {RolId}: {Motivo}", rolId, ex.Message);
             MensajeError = ex.Message;
             return await VolverAlFormularioAsync();
         }
         catch (KeyNotFoundException ex)
         {
+            _log.Warning(ex, "No se encontró el rol {RolId} al actualizarlo.", rolId);
             MensajeError = ex.Message;
             return RedirectToPage(new { tab = "roles" });
+        }
+        catch (Exception ex)
+        {
+            _log.Error(ex, "Error inesperado al actualizar el rol {RolId}.", rolId);
+            MensajeError = "No se pudo actualizar el rol. Intente nuevamente.";
+            return await VolverAlFormularioAsync();
         }
     }
 
@@ -144,7 +177,13 @@ public class RolPermisoEditModel : PageModel
         }
         catch (KeyNotFoundException ex)
         {
+            _log.Warning(ex, "No se encontró el rol {RolId} al cambiar su estado.", rolId);
             MensajeError = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _log.Error(ex, "Error inesperado al cambiar el estado del rol {RolId}.", rolId);
+            MensajeError = "No se pudo cambiar el estado del rol. Intente nuevamente.";
         }
 
         return RedirectToPage(new { tab = "roles" });
@@ -159,7 +198,13 @@ public class RolPermisoEditModel : PageModel
         }
         catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
         {
+            _log.Warning(ex, "No se pudo eliminar el rol {RolId}: {Motivo}", rolId, ex.Message);
             MensajeError = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _log.Error(ex, "Error inesperado al eliminar el rol {RolId}.", rolId);
+            MensajeError = "No se pudo eliminar el rol. Intente nuevamente.";
         }
 
         return RedirectToPage(new { tab = "roles" });
@@ -180,7 +225,14 @@ public class RolPermisoEditModel : PageModel
         }
         catch (InvalidOperationException ex)
         {
+            _log.Warning(ex, "No se pudo crear el permiso: {Motivo}", ex.Message);
             MensajeError = ex.Message;
+            return await VolverAlFormularioAsync();
+        }
+        catch (Exception ex)
+        {
+            _log.Error(ex, "Error inesperado al crear el permiso.");
+            MensajeError = "No se pudo crear el permiso. Intente nuevamente.";
             return await VolverAlFormularioAsync();
         }
     }
@@ -201,13 +253,21 @@ public class RolPermisoEditModel : PageModel
         }
         catch (InvalidOperationException ex)
         {
+            _log.Warning(ex, "No se pudo actualizar el permiso {PermisoId}: {Motivo}", permisoId, ex.Message);
             MensajeError = ex.Message;
             return await VolverAlFormularioAsync();
         }
         catch (KeyNotFoundException ex)
         {
+            _log.Warning(ex, "No se encontró el permiso {PermisoId} al actualizarlo.", permisoId);
             MensajeError = ex.Message;
             return RedirectToPage(new { tab = "permisos" });
+        }
+        catch (Exception ex)
+        {
+            _log.Error(ex, "Error inesperado al actualizar el permiso {PermisoId}.", permisoId);
+            MensajeError = "No se pudo actualizar el permiso. Intente nuevamente.";
+            return await VolverAlFormularioAsync();
         }
     }
 
@@ -220,7 +280,13 @@ public class RolPermisoEditModel : PageModel
         }
         catch (KeyNotFoundException ex)
         {
+            _log.Warning(ex, "No se encontró el permiso {PermisoId} al cambiar su estado.", permisoId);
             MensajeError = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _log.Error(ex, "Error inesperado al cambiar el estado del permiso {PermisoId}.", permisoId);
+            MensajeError = "No se pudo cambiar el estado del permiso. Intente nuevamente.";
         }
 
         return RedirectToPage(new { tab = "permisos" });
@@ -235,7 +301,13 @@ public class RolPermisoEditModel : PageModel
         }
         catch (KeyNotFoundException ex)
         {
+            _log.Warning(ex, "No se encontró el permiso {PermisoId} al eliminarlo.", permisoId);
             MensajeError = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _log.Error(ex, "Error inesperado al eliminar el permiso {PermisoId}.", permisoId);
+            MensajeError = "No se pudo eliminar el permiso. Intente nuevamente.";
         }
 
         return RedirectToPage(new { tab = "permisos" });
@@ -253,11 +325,12 @@ public class RolPermisoEditModel : PageModel
         }
         catch (KeyNotFoundException ex)
         {
+            _log.Warning(ex, "No se encontró el rol {RolId} al guardar permisos.", asignacionRolId);
             MensajeError = ex.Message;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error al guardar permisos del rol {RolId}", asignacionRolId);
+            _log.Error(ex, "Error al guardar permisos del rol {RolId}", asignacionRolId);
             MensajeError = "Ocurrió un error al guardar la asignación.";
         }
 

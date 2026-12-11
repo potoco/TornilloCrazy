@@ -5,7 +5,11 @@
 }
 
 <h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+@if (!string.IsNullOrWhiteSpace(Model.MensajeError))
+{
+    <div class="alert alert-danger" role="alert">@Model.MensajeError</div>
+}
+<h2 class="text-danger">No se pudo completar la solicitud.</h2>
 
 @if (Model.ShowRequestId)
 {
