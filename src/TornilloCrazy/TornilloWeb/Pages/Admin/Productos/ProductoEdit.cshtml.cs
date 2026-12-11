@@ -214,7 +214,7 @@ public class ProductoEditModel : PageModel
     {
         Productos = string.IsNullOrWhiteSpace(Buscar)
             ? await _productoService.ListarUltimosProductosAsync(50)
-            : await _productoService.BuscarProductosPorNombreAsync(Buscar);
+            : await _productoService.BuscarProductosAsync(Buscar);
 
         if (productoId.HasValue)
         {

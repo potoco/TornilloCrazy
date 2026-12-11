@@ -454,6 +454,20 @@ namespace DataServicio.Migrations
 
                     b.HasKey("ProductoId");
 
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Producto_Codigo")
+                        .HasFilter("[Codigo] IS NOT NULL");
+
+                    b.HasIndex("Nombre")
+                        .HasDatabaseName("IX_Producto_Nombre");
+
+                    b.HasIndex("Rubros")
+                        .HasDatabaseName("IX_Producto_Rubros");
+
+                    b.HasIndex("Sinonimos")
+                        .HasDatabaseName("IX_Producto_Sinonimos");
+
                     b.ToTable("Producto");
                 });
 

@@ -22,7 +22,7 @@ public class VentaEditModel(FerreteriaDbContext context, VentaService ventas, Pr
     public async Task<IActionResult> OnGetProductosAsync(string? buscar, int pagina = 1)
     {
         pagina = Math.Clamp(pagina, 1, 100000);
-        var (productos, total) = await productosService.BuscarProductosPorNombreAsync(buscar, pagina, 10,
+        var (productos, total) = await productosService.BuscarProductosAsync(buscar, pagina, 10,
             p => new
             {
                 id = p.ProductoId, nombre = p.Nombre, codigo = p.Codigo, stock = p.Cantidad,

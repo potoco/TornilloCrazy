@@ -88,7 +88,7 @@ public class FerreteriaDbContext(DbContextOptions<FerreteriaDbContext> options) 
         ConfigurarRolPermiso(modelBuilder);
         ConfigurarVentaStock(modelBuilder);
 
-
+        CrearIndices(modelBuilder);
     }
 
     private static void ConfigurarRol(ModelBuilder modelBuilder)
@@ -187,4 +187,23 @@ public class FerreteriaDbContext(DbContextOptions<FerreteriaDbContext> options) 
         });
     }
 
+    private static void CrearIndices(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ProductoTbl>()
+            .HasIndex(x => x.Codigo)
+            .IsUnique()
+            .HasDatabaseName("IX_Producto_Codigo");
+
+        modelBuilder.Entity<ProductoTbl>()
+            .HasIndex(x => x.Nombre)
+            .HasDatabaseName("IX_Producto_Nombre");
+
+        modelBuilder.Entity<ProductoTbl>()
+            .HasIndex(x => x.Sinonimos)
+            .HasDatabaseName("IX_Producto_Sinonimos");
+
+        modelBuilder.Entity<ProductoTbl>()
+            .HasIndex(x => x.Rubros)
+            .HasDatabaseName("IX_Producto_Rubros");
+    }
 }

@@ -29,24 +29,24 @@ public class ProductoService
             .ToListAsync();
     }
 
-    public async Task<List<ProductoTbl>> BuscarProductosPorNombreAsync(string textoBuscar, int top = 50)
+    public async Task<List<ProductoTbl>> BuscarProductosAsync(string textoBuscar, int top = 50)
     {
         if (string.IsNullOrWhiteSpace(textoBuscar))
             return await ListarUltimosProductosAsync(top);
 
-        return await ConsultarProductosPorNombre(textoBuscar)
+        return await ConsultarProductosPorTodo(textoBuscar)
             .OrderBy(p => p.Nombre)
             .Take(top)
             .ToListAsync();
     }
 
-    public async Task<(List<T> Productos, int Total)> BuscarProductosPorNombreAsync<T>(
+    public async Task<(List<T> Productos, int Total)> BuscarProductosAsync<T>(
         string? textoBuscar, int pagina, int cantidadPorPagina, Expression<Func<ProductoTbl, T>> selector)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pagina, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(cantidadPorPagina, 1);
 
-        var query = ConsultarProductosPorNombre(textoBuscar);
+        var query = ConsultarProductosPorTodo(textoBuscar);
         var total = await query.CountAsync();
         var productos = await query.OrderBy(p => p.Nombre).ThenBy(p => p.ProductoId)
             .Skip(checked((pagina - 1) * cantidadPorPagina))
@@ -57,19 +57,33 @@ public class ProductoService
         return (productos, total);
     }
 
-    private IQueryable<ProductoTbl> ConsultarProductosPorNombre(string? textoBuscar)
+    private IQueryable<ProductoTbl> ConsultarProductosPorTodo(string? textoBuscar)
     {
-        var query = _context.Productos.AsNoTracking().Where(p => p.Estado >= 0);
+        var query = _context.Productos
+            .AsNoTracking()
+            .Where(p => p.Estado >= 0);
+
         if (string.IsNullOrWhiteSpace(textoBuscar))
             return query;
 
-        var texto = textoBuscar.Trim();
-        return query.Where(p => EF.Functions.Like(p.Nombre, $"%{texto}%") ||
-            EF.Functions.Like(p.DescripcionDetallada, $"%{texto}%") ||
-            EF.Functions.Like(p.Sinonimos, $"%{texto}%") ||
-            EF.Functions.Like(p.Rubros, $"%{texto}%") ||
-            (p.Codigo != null && EF.Functions.Like(p.Codigo, $"%{texto}%")));
+        string[] palabras = textoBuscar
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        foreach (var palabra in palabras)
+        {
+            var patron = $"%{palabra}%";
+            query = query.Where(p =>
+                EF.Functions.Like(p.Nombre, patron) ||
+                EF.Functions.FreeText(p.DescripcionDetallada, patron) ||
+                EF.Functions.Like(p.Sinonimos, patron) ||
+                EF.Functions.Like(p.Rubros, patron) ||
+                (p.Codigo != null && EF.Functions.Like(p.Codigo, patron))
+            );
+        }
+
+        return query;
     }
+
 
     public async Task<List<ProductoImagenTbl>> ObtenerImagenesProductoAsync(int productoId)
     {
